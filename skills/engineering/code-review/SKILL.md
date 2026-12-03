@@ -1,6 +1,11 @@
 ---
 name: code-review
 description: 'Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to "review since X".'
+metadata:
+  credits:
+    skill: code-review
+    author: Matt Pocock
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/code-review/SKILL.md"
 ---
 
 Review a diff with one subagent per review skill in this folder. They run in parallel so they don't pollute each other's context, then this skill aggregates their findings. When the caller asks for fixes, step 5 applies them.
