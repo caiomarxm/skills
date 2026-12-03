@@ -1,200 +1,242 @@
 ---
 name: implement-pr-and-autopilot
 description: >-
-  Use this when the user asks you to fully implement and autopilot a PR from
-  a spec, a design doc, a plan, or a task in the chat.
+  Implement a PR or MR commit by commit from a plan, spec, or chat task,
+  validate it, open a draft, and watch CI and Bugbot until merge-ready.
 disable-model-invocation: true
 ---
 
 # Implement PR and Autopilot
 
-The flow: QA plan → user OK → implement → review → check → validate →
-commit → open the PR.
-
-The work stays uncommitted until it is validated. Then it is one commit.
+Ship one PR or MR end to end without user interaction once started. Do not
+plan: no `feature-plan`, no `grilling`.
 
 ## You orchestrate. You do not do.
 
-- Do not read code, edit files, run tests, review diffs, or validate
-  yourself. Send a subagent. Git housekeeping is yours: pull, cut the
-  branch, commit the validated diff.
-- You hold the source, the QA plan path, and the subagent reports. You
-  decide the next step from the reports.
-- Never act on a step before the subagent you are waiting on returns.
-
-## Subagents
-
-Launch each with `subagent_type: generalPurpose` and a model from the
-budget. Its prompt starts with the skill to follow, by absolute path (expand
-`~` to `$HOME`):
-
-```text
-Read ~/code/skills/skills/engineering/<skill>/SKILL.md and follow it.
-```
-
-Budget:
-
-- qa-plan, validate: Composer 2.5, or Grok 4.7 when the validation is very
-  hard
-- Implement, check, open PR: Composer 2.5
-- Review: Composer 2.5, and its own sub-agents use Composer 2.5
+- Delegate code reading, edits, tests, reviews, local checks, and validation
+  to subagents. Keep git housekeeping (pull, branch, stage, commit, push)
+  and forge polling in the main thread.
+- Hold the source, commit plan, and subagent reports; decide each next step
+  from the reports. Never act before the awaited subagent returns.
+- **Subagent models:** default to Composer 2.5; use Grok 4.7 High for
+  independent reviews and hard validations.
+- **Subagent selection:** if the target repo defines custom agents in
+  `.cursor/agents/` (`module-tester`, `implementer`, `reviewer`,
+  `validator`), use them. Otherwise launch `generalPurpose` subagents
+  pointing to the repo's `AGENTS.md`, `CODING_STANDARDS.md`, layer docs, and
+  the matching workspace engineering skill in `.cursor/skills/`.
 
 ## Input
 
 The **source** is one of:
 
-- A spec, a design doc, or a plan file.
+- A commit-by-commit plan: a spec with a `## Plan` section (preferred). If
+  specs live on a `spec/<slug>` branch, read them with
+  `git fetch origin spec/<slug>` and `git show origin/spec/<slug>:<path>`.
+- A spec or design doc file.
 - A task described in the chat.
 
 No source → stop and ask.
 
-The source is the truth for scope, tests, and settled decisions. Do not
-relitigate them. The whole scope is built in one pass. A commit list in
-the source is not an order of work.
+The source is the truth for scope, tests, and settled decisions. Follow
+settled decisions without relitigating them.
 
-**Which PR** (only for sources with `### PR <N>` or `### MR <N>` headings):
+**Commits:**
 
-- One heading → that PR.
+- Plan has a commit list → run one loop per commit, in order.
+- No commit list → treat the whole task as one commit.
+
+**Which PR / MR** (only for sources with `### PR <N>` or `### MR <N>`):
+
+- One heading → that PR/MR.
 - Several, and the user named one → that one.
 - Several, and the user named none → ask which. Ask nothing else.
 
-State your reading (source, PR) in your first message, then start.
+State your reading (source, PR/MR, commits) in your first message, then
+start.
 
-**Spec text.** Every subagent needs the spec. Source is a file → pass
-`@<source-file>`, plus `PR <N>` when there are headings. Source is the chat →
-the subagent cannot see this chat. Write the task, the decisions already
-made, and the files, symbols, and constraints from the chat into one block,
-and pass that same block to every subagent.
+**Context for subagents:**
 
-**QA plan path.** `${TMPDIR:-/tmp}/qa-plans/<repo>-<branch>.md`, resolved to
-an absolute path. Outside the repo, so it never lands in the diff.
+- File or spec-branch source → pass `@<source-file>` or
+  `origin/spec/<slug>:<path>`, plus `, under ### PR/MR <N>` when split.
+- Chat source → subagents cannot see this chat. Pack the task, settled
+  decisions, files, symbols, and constraints into one reusable block and
+  pass it to every subagent.
 
 ## Branch
 
-Work in this workspace. No worktree unless the user asks.
-
-Before you start:
+Work in the current workspace (no worktree unless asked). Before commit 1:
 
 - On a feature branch for this task → stay on it.
-- On the default branch (`main`/`master`) → pull, then cut a branch. Match
-  the naming of recent branches in `git log --oneline`. Use the ticket key
-  from the source when there is one (e.g. `EDATA-1790/xpath-consistency`).
+- On the default branch (`main` / `master`) → pull, then cut a feature
+  branch from it (never from a spec branch). Match recent branch naming in
+  `git log --oneline`, prefixing the ticket key when present (e.g.
+  `EDATA-1790/xpath-consistency`). Cloud agents use their required branch
+  prefix.
 
 Never commit to the default branch.
 
-## 1. QA plan
+## Per-commit loop
 
-Launch the `qa-plan` subagent:
+Run steps 1–4 for each commit `K` in order.
 
-```text
-Read ~/code/skills/skills/engineering/qa-plan/SKILL.md and follow it.
+### 1. Test first
 
-Spec: <spec text>.
-QA plan path: <path>.
-<How to validate, when the spec or the user names it.>
-```
-
-Then show the plan to the user, written the way the `plain-english` skill
-says (plain style): what will be proven, how each check runs, what is
-missing to run it, and what cannot be proven. Link the plan file. End with
-one ask: OK to start, or what to change?
-
-This is the only stop. Wait for the answer.
-
-- **OK** → step 2. From here on, do not ask the user anything.
-- **Changes** → relaunch the plan subagent with the user's words added,
-  then show it again.
-
-## 2. Implement
-
-Launch the `feature-implement` subagent:
+Launch the test subagent (`module-tester` if present, else `generalPurpose`):
 
 ```text
-Read ~/code/skills/skills/engineering/feature-implement/SKILL.md and follow it.
-
-Spec: <spec text>. Build the whole scope in one pass.
-Decisions in the spec are settled — do not relitigate them.
-The QA plan at <path> says how the work will be proven.
+Spec: <spec>. Commit <K> of its ## Plan<PR/MR line>.
+Read the repo's AGENTS.md and testing standards first.
+Write failing tests for commit <K> only, targeting the spec's test seams
+and public interfaces. Follow settled decisions in the spec.
 ```
 
-## 3. Review
+- Tests written → stage them (`git add <files>`) so any later edits appear
+  in `git diff -- <files>` (staging is not a commit). Keep the report for
+  steps 2 and 3.
+- "No tests for this commit" → continue to step 2 and state that in its
+  prompt.
+- Blocked on an unfillable test-kit gap → stop and report to the user.
 
-Launch the `code-review` subagent. It must spawn one subagent per review
-skill, in parallel, then fix. A lighter review does not count.
+### 2. Implement
+
+Launch the implementer subagent (`implementer` if present, else
+`generalPurpose` reading `.cursor/skills/feature-implement/SKILL.md`):
 
 ```text
-Read ~/code/skills/skills/engineering/code-review/SKILL.md and follow it
-through step 5: review, then fix.
+Task: <spec>, commit <K> of its ## Plan<PR/MR line>.
+Implement commit <K> only. Follow settled decisions in the spec.
+Read the repo's AGENTS.md and owning layer/module docs before editing.
 
-The diff is uncommitted, in <this workspace | the worktree at PATH>.
-Fixed point: HEAD.
-
-Spec: <spec text>.
-Decisions in the spec are settled — do not relitigate them.
+Make these tests pass without weakening them:
+<test files and failing test names/reasons, or "none">
+Spec gaps reported by tester: <gaps, or "none">.
 ```
 
-The report must have one heading per review skill. A missing heading means
-that review was skipped. Relaunch it with the same prompt.
+Single-commit task → omit the `commit <K>` phrasing.
 
-## 4. Check the tree
+### 3. Independent review
 
-Launch a check subagent:
+Launch an independent reviewer (`reviewer` if present, else `generalPurpose`
+reading `.cursor/skills/code-review/SKILL.md`, using Grok 4.7 High):
 
 ```text
-Run the repo's full lint and test suites, including integration and e2e.
-Prefer the repo's Make targets. Do not edit files.
-Report each command, pass or fail, and the failing output.
+Fixed point: HEAD. Review the uncommitted diff in <workspace path>.
+Read the repo's CODING_STANDARDS.md, AGENTS.md, and relevant layer
+standards before reviewing. Apply fixes directly when clear.
+
+Spec: <spec>, commit <K> (only commit <K> is in scope; later commits are
+not missing work). Follow settled decisions in the spec.
+Tester-written test files: <files>. Inspect `git diff -- <files>` and
+verify every test edit has a stated reason.
 ```
 
-Then run Bugbot on the uncommitted diff.
+After review, re-run the commit's test files via a subagent. If any test is
+still red → send failures to Implement → Review → re-run. Still red after
+retry → stop and report to the user.
 
-Red suites or Bugbot bugs → send them to `feature-implement` as findings,
-then review again (step 3) and check again.
+### 4. Commit
 
-## 5. Validate
+Stage every changed and untracked file belonging to this commit (`git add`),
+then commit. Verify `git status` is clean before starting the next commit.
 
-Launch the `validate` subagent:
+- Commit message: `:gitmoji: brief value` (max 50 chars, literal `:emoji:`,
+  no file names or ticket IDs). Use the plan's commit title when it fits.
+- If any tester test was modified, list each stated reason in the commit
+  body.
+- Never commit secrets.
+
+## After the last commit
+
+### 1. Full local verification
+
+Launch a verification subagent (`generalPurpose`):
 
 ```text
-Read ~/code/skills/skills/engineering/validate/SKILL.md and follow it.
-
-Spec: <spec text>.
-QA plan path: <path>. It is approved.
-Change: the uncommitted diff in <this workspace | the worktree at PATH>.
+Discover this repo's verification commands from AGENTS.md, Makefile, and CI
+config (lint, typecheck, unit, integration, e2e). Run all applicable checks
+without editing files. Report each command, exit status, and failing output.
 ```
 
-- **works** → step 6.
-- **does not work** → send the failing checks and their evidence to
-  `feature-implement` as findings, review again (step 3), check the tree
-  (step 4), then validate again. Still failing → stop and report to the user.
-- **unproven** → step 6, and list the gaps in the PR description.
+Any red check → send failures to Implement → Review → Commit, then
+re-verify. **Completion criterion:** every applicable local check is green.
+Never open a PR/MR on a red tree.
 
-## 6. Commit
+### 2. Independent validation
 
-Commit the validated diff yourself, as one commit. Do not run
-`commit-story`. Do not split the history.
-
-- Never commit to the default branch.
-- Match the repo's recent commit message style.
-- Do not commit secrets.
-
-## 7. Open the PR
-
-Do not open a PR on a red tree.
-
-Launch a PR subagent:
+Launch an independent validator (`validator` if present, else
+`generalPurpose` reading `.cursor/skills/validate/SKILL.md`):
 
 ```text
-Read ~/code/skills/skills/engineering/pr/SKILL.md and follow it.
-
-Open the PR for this branch against <default branch>.
-Mirror the two most recent merged PRs on this repo.
-Title: <ticket key, when there is one> + short product title.
-Body: run the pr skill on the full branch diff and this validation report:
-<the validate report>. <Gaps to list, when unproven.>
-Return the PR URL.
+Spec: <spec>. Prove the desired outcome works as close to production as
+possible (real entrypoints, local containers, or integration boundary).
+Change: commits since <default branch>.
+<Explicit validation instructions from spec or user, if any.>
+Return raw evidence and a verdict: WORKS, DOESN'T WORK, or unproven.
 ```
 
-## 8. Keep it merge-ready
+- **WORKS** → proceed to Push & open draft.
+- **DOESN'T WORK** → send failing outcomes and evidence to Implement →
+  Review → Commit → re-verify → Validate again. Still failing → stop and
+  report to the user.
+- **unproven** → proceed to Push & open draft, and record every gap in the
+  description.
 
-Run the `autopilot` skill, wait at least 10 minutes for comments. Do not merge.
+## Push and open Draft PR / MR
+
+Detect the forge from `git remote get-url origin`:
+
+- **GitLab** → use GitLab MCP (`plugin-checkr-gitlab-gitlab`) for all reads,
+  MR creation/updates, pipelines, discussions, and replies (cloud agents use
+  their built-in PR tool).
+- **GitHub** → use `gh` CLI (`gh pr create --draft --base <default branch>`).
+- No forge tool available → push, stop, and report the branch to the user.
+
+Steps:
+
+1. Push: `git push -u origin <branch>`.
+2. Title: mirror the two most recent merged PRs/MRs on the repo — ticket key
+   (when present) + short product title.
+3. Description: launch a subagent using the repo's
+   `.cursor/skills/mr-description/SKILL.md` if present, else
+   `.cursor/skills/pr/SKILL.md`, on the full branch diff and validation
+   evidence. Include any `unproven` or spec gaps. Follow any repo
+   attribution convention.
+4. Open as a **Draft** targeting the default branch.
+
+## Bugbot and CI watch
+
+Poll CI and review threads (Bugbot and humans) about every **2 minutes** for
+**at least 10 minutes** after the last push. Every new push restarts the
+10-minute clock.
+
+- **Bugbot check:** if Bugbot has not reviewed 10 minutes after push, post a
+  bare `bugbot run` comment (no attribution line) and wait one more cycle.
+  Still silent → note it in the final report and continue.
+- **CI pipeline (latest commit):** inspect logs for any failed job.
+  - Caused by this branch → Implement → Review → Commit → Push.
+  - Flaky or infrastructure → retry once; still failing → note in final
+    report.
+- **Threads and comments (Bugbot or human):**
+  - **Real bug** → Implement → Review → Commit → Push (re-run Validator if
+    behavior changed), reply with the fixing commit SHA, and resolve Bugbot
+    threads. Leave human threads for the author to resolve.
+  - **Not a bug or scope creep** → push back in the thread with a concise
+    reason **without implementing it**.
+  - **Question** → answer directly in the thread.
+
+**Completion criterion:** latest pipeline is green and 10 minutes have
+elapsed since the last push with no unresolved actionable comments.
+
+## Stop merge-ready
+
+**Hard guardrail:** NEVER merge, NEVER enable auto-merge, and NEVER mark the
+Draft ready.
+
+Report to the user:
+
+- PR / MR link and branch
+- Commits
+- Validator verdict (`WORKS` / `unproven` + gaps)
+- CI status, Bugbot/review findings, and disposition of each
+- Anything left open
