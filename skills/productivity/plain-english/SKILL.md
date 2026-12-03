@@ -1,5 +1,6 @@
 ---
 name: plain-english
+disable-model-invocation: true
 description: Rewrite dense assistant text, pasted jargon, or a Markdown file into Caio's voice — short everyday words, BLUF, just enough context. Use when the user says plain english, claudish, tldr this, say that simpler, rewrite that, 5y, caveman, or asks to un-jargon a message or doc.
 ---
 

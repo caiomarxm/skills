@@ -1,5 +1,6 @@
 ---
 name: commit-story
+disable-model-invocation: true
 description: >-
   Use this when the work is done and validated, and the diff needs to become
   a sequence of vertical-slice commits that tell a story. Takes an

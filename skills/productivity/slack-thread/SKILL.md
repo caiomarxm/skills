@@ -1,5 +1,6 @@
 ---
 name: slack-thread
+disable-model-invocation: true
 description: >-
   Draft Slack threads in Caio's style and save them to a local Markdown file.
   Use when the user asks to draft or write a Slack thread, continue an existing

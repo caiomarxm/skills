@@ -1,5 +1,6 @@
 ---
 name: peer-review
+disable-model-invocation: true
 description: Fixes code based on peer review comments and feature descriptions. Use when the user provides PR comments and a feature description (text, file, or Jira link) to address feedback in a codebase.
 ---
 
