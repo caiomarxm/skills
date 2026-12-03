@@ -1,6 +1,6 @@
 ---
-description: Commit message format
-alwaysApply: true
+description: Commit message format. Read before writing any git commit message.
+alwaysApply: false
 ---
 
 # Commit Messages
