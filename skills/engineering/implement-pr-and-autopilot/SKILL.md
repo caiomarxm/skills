@@ -131,7 +131,7 @@ then fix. A lighter review does not count.
 
 ```text
 Read ~/checkr/projects/skills/skills/engineering/code-review/SKILL.md and follow it
-through step 6: review, then fix.
+through step 5: review, then fix.
 
 The diff is uncommitted, in <workspace path>.
 Fixed point: HEAD.

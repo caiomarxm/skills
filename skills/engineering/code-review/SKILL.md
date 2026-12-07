@@ -36,13 +36,13 @@ Look for the originating spec, in this order:
 
 ### 3. Spawn one subagent per review
 
-Each subdirectory of `~/code/skills/skills/engineering/code-review/` that contains a `SKILL.md` is one review. Spawn one subagent per skill, together, in the foreground. Use `subagent_type: generalPurpose` and name the model explicitly: the one the caller names, else Composer 2.5.
+Each subdirectory of `~/checkr/projects/skills/skills/engineering/code-review/` that contains a `SKILL.md` is one review. Spawn one subagent per skill, together, in the foreground. Use `subagent_type: generalPurpose` and name the model explicitly: the one the caller names, else Composer 2.5.
 
 Same prompt for each, with that skill's name:
 
 ```text
 Read-only. Do not edit files.
-Read ~/code/skills/skills/engineering/code-review/<name>/SKILL.md and follow it.
+Read ~/checkr/projects/skills/skills/engineering/code-review/<name>/SKILL.md and follow it.
 
 Diff: <diff command>
 Commits: <commit list>
