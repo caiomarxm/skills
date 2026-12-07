@@ -1,256 +1,210 @@
 ---
 name: implement-pr-and-autopilot
 description: >-
-  Implement a PR or MR from a plan, spec, or chat task. Write a QA plan, get
-  the user's OK, implement, review, check, validate, commit, open it for
-  review, and watch CI and Bugbot until merge-ready.
+  Implement a PR or MR from a plan, spec, or chat task at one of three levels
+  (quick, standard, critical): QA plan when the level needs one, implement,
+  review, check, validate, commit, open it for review, and watch CI until it
+  is ready.
 ---
 
 # Implement PR and Autopilot
 
-The flow: QA plan → user OK → implement → review → check → validate →
-commit → open the PR / MR → watch CI and Bugbot.
+Flow: level → QA plan → implement → review → check → validate → commit →
+open the PR / MR → watch CI.
 
-The work stays uncommitted until it is validated. Then it is one commit.
+The work stays uncommitted until it is validated, then becomes one commit.
+The QA plan is the plan. Do not plan with other skills.
 
-Do not plan with `feature-plan` or `grilling`. The QA plan is the plan.
+## Levels
 
-## You orchestrate. You do not do.
+| | Quick | Standard | Critical |
+|---|---|---|---|
+| QA plan | none | Caio approves | Caio approves |
+| Implement | standard tier | strong tier | strong tier |
+| Review | depth scaled to what changed | full code-review | full code-review + cross-model review |
+| Validate | repo checks + e2e sanity run | production-like env, e.g. a sandbox deploy | production-like env; Caio reviews the evidence before the MR opens |
 
-- Do not read code, edit files, run tests, review diffs, or validate
-  yourself. Send a subagent. Git housekeeping (pull, branch, stage, commit,
-  push) and forge polling are yours.
-- Hold the source, the QA plan path, and the subagent reports. Decide each
-  next step from the reports.
-- Never act on a step before the subagent you are waiting on returns.
-- **Subagent models:** qa-plan and validate use Composer 2.5, or Grok 4.7
-  High when validation is very hard. Implement, check, and open PR use
-  Composer 2.5. Review uses Grok 4.7 High for independent review.
-- **Subagent selection:** if the target repo defines custom agents in
-  `.cursor/agents/` (`implementer`, `reviewer`, `validator`), use them.
-  Otherwise launch `generalPurpose` subagents pointing to the repo's
-  `AGENTS.md`, `CODING_STANDARDS.md`, and layer docs, plus the skill below.
+Implement at medium effort on every level (critical: raise it if not enough).
+Pick by risk: what breaks if this is wrong, and how hard it is to undo.
 
-Every subagent prompt starts with the skill to follow, by absolute path.
-The skills live in `~/checkr/projects/skills/skills/engineering/`:
+## You orchestrate
+
+- Do not edit files, run tests, review diffs, or validate. Send a subagent.
+  Yours: git (worktree, stage, commit, push), forge calls, and reading the
+  exact files you need to name a root cause.
+- Wait for a subagent's report before acting on its step.
+- Tiers map to models in the home repo AGENTS.md. Implement uses the
+  level's tier, review the standard tier, everything else the fast tier.
+- One agent builds the whole change: every fix goes back to the implement
+  subagent (resume it when the harness allows). Split only research.
+- Subagents never ask Caio. They return questions and you ask Caio. An
+  ambiguous or impossible spec point is a blocker, never a silent fallback.
+- Claude Code subagents cannot start subagents: there, launch code-review's
+  review subagents yourself.
+- Repo has `.cursor/agents/` (`implementer`, `reviewer`, `validator`) → use
+  them. Otherwise use general-purpose subagents.
+- Caio flags a poor subagent decision → log it in the war room, if there is
+  one.
+
+Every subagent brief opens with:
 
 ```text
+Restate the goal in one sentence, in your own words, before acting.
 Read ~/checkr/projects/skills/skills/engineering/<skill>/SKILL.md and follow it.
+Return a question instead of guessing.
+Spec: <spec text>. Its decisions are settled.
+Read the repo's AGENTS.md, CODING_STANDARDS.md and owning module docs first.
 ```
+
+The steps below add lines to it.
 
 ## Input
 
-The **source** is one of:
+The **source** is a spec, design doc, or plan file (prefer its `## Plan`
+section; read `spec/<slug>` branches with `git show origin/spec/<slug>:<path>`),
+or a task in the chat. No source → ask.
 
-- A spec, a design doc, or a plan file. A plan may have a `## Plan` section
-  (preferred). If specs live on a `spec/<slug>` branch, read them with
-  `git fetch origin spec/<slug>` and `git show origin/spec/<slug>:<path>`.
-- A task described in the chat.
+The source is the truth for scope and settled decisions. Build the whole
+scope in one pass. A commit list in it is not an order of work.
 
-No source → stop and ask.
+**Which PR / MR** (sources with `### PR <N>` / `### MR <N>` headings): one →
+that one; several and Caio named one → that one; otherwise ask which, and
+nothing else.
 
-The source is the truth for scope, tests, and settled decisions. Follow
-settled decisions without relitigating them. The whole scope is built in
-one pass. A commit list in the source is not an order of work.
+**Spec text.** File → pass its path, plus `PR <N>` when there are headings.
+Chat → subagents cannot see it: write the task, decisions, files, symbols
+and constraints into one block and pass that block to every subagent.
 
-**Which PR / MR** (only for sources with `### PR <N>` or `### MR <N>`
-headings):
+**QA plan path:** `${TMPDIR:-/tmp}/qa-plans/<repo>-<branch>.md`, absolute.
 
-- One heading → that PR / MR.
-- Several, and the user named one → that one.
-- Several, and the user named none → ask which. Ask nothing else.
+First message: the source, the PR / MR, and the proposed level with a
+one-line reason. Then start. Caio can override the level.
 
-State your reading (source, PR / MR) in your first message, then start.
+## Worktree
 
-**Spec text.** Every subagent needs the spec.
+Work in a new git worktree under the home repo's `.worktrees/`, made as its
+AGENTS.md says, cut from the freshly pulled default branch (never a spec
+branch). Already in this task's worktree → stay. Name the branch like recent
+ones, prefixed with the ticket key when there is one.
 
-- Source is a file → pass `@<source-file>` or
-  `origin/spec/<slug>:<path>`, plus `PR <N>` / `MR <N>` when there are
-  headings.
-- Source is the chat → subagents cannot see this chat. Write the task, the
-  decisions already made, and the files, symbols, and constraints into one
-  block. Pass that same block to every subagent.
+## Fix loop
 
-**QA plan path.** `${TMPDIR:-/tmp}/qa-plans/<repo>-<branch>.md`, resolved to
-an absolute path. Outside the repo, so it never lands in the diff.
+Every step that finds a problem runs this:
 
-## Branch
+1. Write one line: the root cause and the module that owns it. Owner is a
+   different module → ask Caio.
+2. Send the fix to the implement subagent.
+3. Review (step 3), then check (step 4).
+4. Behavior changed → re-run the check that proved the change, rewrite the
+   PR / MR description from the final diff if one is open, and supersede
+   outdated war-room decisions.
+5. PR / MR already open → commit and push.
 
-Work in the current workspace (no worktree unless asked). Before you start:
+## 1. QA plan (standard, critical)
 
-- On a feature branch for this task → stay on it.
-- On the default branch (`main` / `master`) → pull, then cut a feature
-  branch from it (never from a spec branch). Match recent branch naming in
-  `git log --oneline`, prefixing the ticket key when present (e.g.
-  `EDATA-1790/xpath-consistency`). Cloud agents use their required branch
-  prefix.
+Launch `qa-plan`, adding: `QA plan path: <path>. Validate in a
+production-like environment.` plus how to validate, when named.
 
-Never commit to the default branch.
+Show the plan to Caio per `plain-english`: what will be proven, how each
+check runs, what is missing to run it, what cannot be proven. Link the file.
+Ask: OK to start, or what to change? Wait.
 
-## 1. QA plan
-
-Launch the `qa-plan` subagent:
-
-```text
-Read ~/checkr/projects/skills/skills/engineering/qa-plan/SKILL.md and follow it.
-
-Spec: <spec text>.
-QA plan path: <path>.
-<How to validate, when the spec or the user names it.>
-```
-
-Then show the plan to the user, written the way the `plain-english` skill
-says: what will be proven, how each check runs, what is missing to run it,
-and what cannot be proven. Link the plan file. End with one ask: OK to
-start, or what to change?
-
-This is the only stop. Wait for the answer.
-
-- **OK** → step 2. From here on, do not ask the user anything.
-- **Changes** → relaunch the plan subagent with the user's words added,
-  then show it again.
+- **OK** → step 2.
+- **Changes** → relaunch with Caio's words, show it again.
 
 ## 2. Implement
 
-Launch the `feature-implement` subagent (or `implementer` if present):
-
-```text
-Read ~/checkr/projects/skills/skills/engineering/feature-implement/SKILL.md and follow it.
-
-Spec: <spec text>. Build the whole scope in one pass.
-Decisions in the spec are settled. Do not relitigate them.
-Read the repo's AGENTS.md and owning layer or module docs before editing.
-The QA plan at <path> says how the work will be proven.
-```
+Launch `feature-implement` on the level's tier, adding: `Build the whole
+scope in one pass.` and, when there is one, `The QA plan at <path> says how
+it will be proven.`
 
 ## 3. Review
 
-Launch the `code-review` subagent (or `reviewer` if present, using Grok 4.7
-High). It must run both axes, Standards and Spec, in parallel sub-agents,
-then fix. A lighter review does not count.
+- **Quick:** scale depth to what changed. Docs or tests → one review
+  subagent. Code or config → full code-review.
+- **Standard, critical:** full code-review, every review it defines. A
+  report missing one means it was skipped: relaunch.
+
+Findings → fix loop.
+
+**Critical, cross-model review.** After your own review is clean, pause and
+give Caio:
+
+- the worktree path
+- the findings file: `${TMPDIR}/reviews/<repo>-<branch>.md`, resolved to an
+  absolute path
+- this prompt to paste in the other harness, on a different model:
 
 ```text
-Read ~/checkr/projects/skills/skills/engineering/code-review/SKILL.md and follow it
-through step 5: review, then fix.
-
-The diff is uncommitted, in <workspace path>.
-Fixed point: HEAD.
-
-Spec: <spec text>.
-Decisions in the spec are settled. Do not relitigate them.
-Read the repo's CODING_STANDARDS.md and AGENTS.md before reviewing.
+Read ~/checkr/projects/skills/skills/engineering/code-review/SKILL.md and follow it. Report only, no fixes.
+Diff: branch <branch> against <default branch>, in <worktree path>.
+Spec: <spec path, or the spec block>.
+Write the findings to <findings file>.
 ```
 
-The report must have `## Standards` and `## Spec`. Missing either means the
-review was skipped. Relaunch it with the same prompt.
+When Caio says done, read the file. Real bugs → fix loop. Push back on the
+rest in your report.
 
-## 4. Check the tree
+## 4. Check
 
 Launch a check subagent:
 
 ```text
-Discover this repo's verification commands from AGENTS.md, Makefile, and CI
-config (lint, typecheck, unit, integration, e2e). Run all applicable checks.
-Prefer the repo's Make targets. Do not edit files.
-Report each command, pass or fail, and the failing output.
+Find this repo's verification commands (AGENTS.md, Makefile, CI config) and
+run every one that applies. Prefer Make targets. Do not edit files.
+Report each command, pass or fail, with failing output.
 ```
 
-Then run Bugbot on the uncommitted diff.
+Quick adds: `Unless an existing e2e test proves the change, run one quick
+e2e sanity run of it. Verdict: works, does not work, or unproven.` Treat
+that verdict as in step 5.
 
-Red suites or Bugbot bugs → send them to `feature-implement` as findings,
-then review again (step 3) and check again. Never validate on a red tree.
+Red → fix loop. Never validate on a red tree.
 
-## 5. Validate
+## 5. Validate (standard, critical)
 
-Launch the `validate` subagent (or `validator` if present, using Grok 4.7
-High for hard validations):
+Launch `validate`, adding: `QA plan path: <path>. It is approved. Change:
+the uncommitted diff in <worktree path>.`
 
-```text
-Read ~/checkr/projects/skills/skills/engineering/validate/SKILL.md and follow it.
-
-Spec: <spec text>.
-QA plan path: <path>. It is approved.
-Change: the uncommitted diff in <workspace path>.
-```
-
-- **works** → step 6.
-- **does not work** → send the failing checks and their evidence to
-  `feature-implement` as findings, review again (step 3), check the tree
-  (step 4), then validate again. Still failing → stop and report to the user.
-- **unproven** → step 6, and list the gaps in the PR / MR description.
+- **works** → critical: show Caio the evidence and wait for OK. Then step 6.
+- **does not work** → fix loop, then validate again. Still failing → stop
+  and report.
+- **unproven** (any level) → stop and ask Caio. MRs normally do not open
+  with unproven gaps.
 
 ## 6. Commit
 
-Commit the validated diff yourself, as one commit. Stage every changed and
-untracked file that belongs to the change, then commit. Do not run
-`commit-story`. Do not split the history.
+Commit the validated diff yourself as one commit: every changed and
+untracked file that belongs to the change, no secrets. `git status` is clean
+after.
 
-- Match the repo's recent commit message style. When the repo uses gitmoji,
-  write `:gitmoji: brief value` (max 50 chars, literal `:emoji:`, no file
-  names or ticket IDs).
-- Never commit to the default branch.
-- Never commit secrets.
-- Verify `git status` is clean after the commit.
+## 7. Push and open the PR / MR
 
-## 7. Push and open PR / MR
+Forge from `git remote get-url origin`: GitLab → GitLab MCP; GitHub → `gh`.
+No forge tool → push, stop, report the branch.
 
-Do not open a PR / MR on a red tree.
+1. `git push -u origin <branch>`.
+2. Title: mirror the two latest merged PRs / MRs: ticket key + short product
+   title.
+3. Description: a subagent follows `pr` on the full branch diff and the
+   validate report. Its Why section reads `Why: chosen because X; rejected Y
+   because Z; costs W.` No internal terms (QA plan, war-room ticket IDs), per
+   `plain-english`.
+4. Open it ready for review, not as a draft, against the default branch.
 
-Detect the forge from `git remote get-url origin`:
+## 8. Watch CI
 
-- **GitLab** → use GitLab MCP (`plugin-checkr-gitlab-gitlab`) for all reads,
-  MR creation and updates, pipelines, discussions, and replies (cloud
-  agents use their built-in PR tool).
-- **GitHub** → use `gh` CLI (`gh pr create --base <default branch>`).
-- No forge tool available → push, stop, and report the branch to the user.
+The harness watches PRs (e.g. Claude desktop Auto-fix) → leave it to that
+watcher and do not poll. Otherwise poll CI and review threads about every 2
+minutes until 10 minutes pass after the last push with nothing new.
 
-Steps:
+- Failed job from this branch → fix loop.
+- Flaky or infrastructure → retry once. Still failing → note it.
+- Thread with a real bug → fix loop, then reply with the fixing SHA.
+- Not a bug, or scope creep → push back with a short reason. Do not build it.
+- Question → answer it.
 
-1. Push: `git push -u origin <branch>`.
-2. Title: mirror the two most recent merged PRs / MRs on the repo. Use the
-   ticket key (when there is one) + a short product title.
-3. Description: launch a subagent that reads
-   `~/checkr/projects/skills/skills/engineering/pr/SKILL.md` and follows it,
-   on the full branch diff and the validate report. Include any `unproven`
-   result or spec gaps. Follow any repo attribution convention.
-4. Open it ready for review, **not as a draft**, targeting the default
-   branch. Bugbot does not comment on drafts. No `Draft:` or `WIP:` title
-   prefix.
+## Report
 
-## 8. Bugbot and CI watch
-
-Poll CI and review threads (Bugbot and humans) about every **2 minutes** for
-**at least 10 minutes** after the last push. Every new push restarts the
-10-minute clock.
-
-- **Bugbot check:** if Bugbot has not reviewed 10 minutes after push, post a
-  bare `bugbot run` comment (no attribution line) and wait one more cycle.
-  Still silent → note it in the final report and continue.
-- **CI pipeline (latest commit):** inspect logs for any failed job.
-  - Caused by this branch → `feature-implement` → review → check → commit →
-    push.
-  - Flaky or infrastructure → retry once. Still failing → note in the final
-    report.
-- **Threads and comments (Bugbot or human):**
-  - **Real bug** → fix it (`feature-implement` → review → check → commit →
-    push). Re-run validate if behavior changed. Reply with the fixing commit
-    SHA, and resolve Bugbot threads. Leave human threads for the author to
-    resolve.
-  - **Not a bug or scope creep** → push back in the thread with a concise
-    reason **without implementing it**.
-  - **Question** → answer directly in the thread.
-
-**Completion criterion:** latest pipeline is green and 10 minutes have
-elapsed since the last push with no unresolved actionable comments.
-
-## Stop merge-ready
-
-**Hard guardrail:** NEVER merge and NEVER enable auto-merge. The user merges.
-
-Report to the user:
-
-- PR / MR link and branch
-- Commit
-- Validate verdict (`works` / `unproven` + gaps)
-- CI status, Bugbot and review findings, and the disposition of each
-- Anything left open
+PR / MR link and branch, commit, verdict, CI status, each review finding
+and what happened to it, anything left open.
