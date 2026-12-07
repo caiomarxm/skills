@@ -9,7 +9,7 @@ description: >-
 
 # Implement PR and Autopilot
 
-Flow: level → QA plan → implement → review → check → validate → commit →
+Flow: level → recon → QA plan → implement → review → check → validate → commit →
 open the PR / MR → watch CI.
 
 The work stays uncommitted until it is validated, then becomes one commit.
@@ -76,6 +76,7 @@ Chat → subagents cannot see it: write the task, decisions, files, symbols
 and constraints into one block and pass that block to every subagent.
 
 **QA plan path:** `${TMPDIR:-/tmp}/qa-plans/<repo>-<branch>.md`, absolute.
+**Recon path:** `${TMPDIR:-/tmp}/recon/<repo>-<branch>.md`, absolute.
 
 First message: the source, the PR / MR, and the proposed level with a
 one-line reason. Then start. Caio can override the level.
@@ -100,10 +101,26 @@ Every step that finds a problem runs this:
    outdated war-room decisions.
 5. PR / MR already open → commit and push.
 
+## 0. Recon (every level)
+
+Launch one fast-tier exploration subagent, read-only, with the brief minus
+its skill line, adding:
+
+```text
+Map the implementation surface into <recon path>:
+- Code map: a table of `path:line | role`, one line each, repo-relative.
+- Functions or modules to reuse or generalize instead of writing new code.
+- Refactor candidates.
+- Existing patterns to follow.
+Do not edit files.
+```
+
+Quick: a short pass, but always run it.
+
 ## 1. QA plan (standard, critical)
 
-Launch `qa-plan`, adding: `QA plan path: <path>. Validate in a
-production-like environment.` plus how to validate, when named.
+Launch `qa-plan`, adding: `QA plan path: <path>. Recon: <recon path>.
+Validate in a production-like environment.` plus how to validate, when named.
 
 Show the plan to Caio per `plain-english`: what will be proven, how each
 check runs, what is missing to run it, what cannot be proven. Link the file.
@@ -115,8 +132,9 @@ Ask: OK to start, or what to change? Wait.
 ## 2. Implement
 
 Launch `feature-implement` on the level's tier, adding: `Build the whole
-scope in one pass.` and, when there is one, `The QA plan at <path> says how
-it will be proven.`
+scope in one pass. Read <recon path>: reuse what it lists, or say in one
+line why not.` and, when there is one, `The QA plan at <path> says how it
+will be proven.`
 
 ## 3. Review
 
