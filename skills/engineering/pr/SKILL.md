@@ -19,6 +19,10 @@ Use this template for writing the PR body:
 
 <diagram, diff-sketch, or tree>
 
+## Why
+
+Why: chosen because <X>; rejected <Y> because <Z>; costs <W>.
+
 ## Evidence
 
 - **Before:** <screenshot/output/failing test run>
@@ -38,6 +42,8 @@ Use this template for writing the PR body:
 ## Sections
 
 Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+
+Write for a reviewer who never saw the work. Follow `plain-english` and drop internal terms: QA plan, rung, war-room ticket and decision IDs.
 
 ### Summary
 
@@ -158,9 +164,15 @@ Place each visual next to the short text it supports. Keep only the calls, files
 
 You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
 
+### Why
+
+One line per real choice, in the template's form. Name the option you rejected and what the chosen one costs. Skip choices with no real alternative.
+
 ### Evidence
 
 Concrete evidence that the change works. Show a before and after.
+
+Open with the verdict: works, does not work, or unproven. An MR normally does not open with an unproven gap; when one remains, name it and say why it could not be proven.
 
 Screenshots are S-tier - when the environment is set up for it and the change is visual.
 

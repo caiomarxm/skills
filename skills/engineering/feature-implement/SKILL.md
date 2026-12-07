@@ -21,12 +21,15 @@ Style, naming, structure, and repo conventions are not your job.
 - **A spec or plan file, a ticket reference, or a task written in the
   prompt.** Ticket (Jira `ABC-123`, GitLab issue) → fetch it from the tracker
   and state its title before starting. Ambiguous reference → ask.
-- **Optional: findings to fix** (from a validation run or Bugbot). Then the
-  findings are the task, and the spec is context.
+- **Optional: findings to fix** (from validate, code-review, or CI). Then
+  the findings are the task, and the spec is context.
 
 The spec is the source of truth. Do not relitigate the decisions it settles.
 A commit list in the spec does not bind you: build the whole scope in one
 pass. Commits are organized at the end.
+
+An ambiguous or impossible spec point is a blocker, returned as a question, never a silent fallback.
+When you run as a subagent, return the question to the parent.
 
 ## Understand first
 
@@ -41,6 +44,9 @@ to end before you edit. A small change in the wrong place is a second bug.
 - Bug fix = root cause, not symptom. Before you edit a function, grep every
   caller. Fix it once, where all callers route through. Patching only the
   path the report names leaves sibling callers broken.
+- Before fixing a finding or CI failure, write one line naming the root
+  cause and the module that owns it. Owner is a module outside this change
+  → ask before fixing it; otherwise go on.
 
 ## Never cut
 
@@ -57,10 +63,10 @@ upgrade path: `# ponytail: global lock, per-account locks if throughput matters`
 
 ## Tests
 
-Write tests at the seams the spec names. Spec silent → test the behaviour
-you add or change. Non-trivial logic (a branch, a loop, a parser, a money or
-security path) gets at least the smallest check that fails if the logic
-breaks. Trivial one-liners need none.
+Write valuable module tests: drive the module through its interface for
+the behaviour you add or change, and fail if that behaviour breaks. Write a
+unit test only when it adds real value (a parser, a money or security path,
+a tricky branch). No tests at every seam. Trivial one-liners need none.
 
 Run typecheck and single test files as you go, and the full test suite once
 at the end. Prefer the repo's Make targets. Fix what this work breaks.

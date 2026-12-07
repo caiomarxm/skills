@@ -22,6 +22,8 @@ The code does not exist yet. Plan from the spec and the repo as it is.
 - **How to validate** (optional): steps the spec or the user named. They go
   into the plan as is.
 
+An ambiguous or impossible spec point is a blocker, returned as a question, never a silent fallback.
+
 ## 1. Define success
 
 From the spec, list the observable outcomes: what a user or a downstream
@@ -47,9 +49,9 @@ Then pick, per outcome, the highest rung that can run:
 Below rung 3 is not evidence. On a lower rung, say why the higher ones
 cannot run.
 
-**CRITICAL**: The plan must validate as close to the production environment
-as possible. A sandbox run if it can, or at least a local docker setup
-similar to production.
+**CRITICAL**: The plan must validate in a live environment as close to
+production as possible: a sandbox deploy if it can, or at least a local
+Docker setup like production. That never means touching production itself.
 
 Probe what could block the run, read-only: is Docker up, does the compose
 file exist, is a needed secret or seed missing. Do not start services.
@@ -79,17 +81,21 @@ Spec: <path or ticket>
 <what must be up or present: containers, seeds, env vars. Mark anything
 missing today.>
 
-## Gaps
+## Unproven
 
 <outcomes no rung can prove, and why. "None" when none.>
 ```
 
-Report the path, the number of checks, and any blockers or gaps.
+Validate gives each check one verdict: works, does not work, or unproven.
+An MR normally does not open with an unproven check, so keep **Unproven**
+short and say why each one cannot run.
+
+Report the path, the number of checks, and any blockers or unproven checks.
 
 ## Boundaries
 
 - Do not edit product code. Do not start services. Do not run the checks.
 - Put scratch files in a temp directory outside the repo. Leave the repo's
   diff as you found it.
-- Mocked or seeded data only. Never touch production, shared environments,
-  real credentials, or customer data.
+- Mocked or seeded data only. Never touch production, real credentials, or
+  customer data. Never mutate staging or production pods.

@@ -34,7 +34,7 @@ Always add the **personal coding style** below. Treat its rules as documented st
 - Prefer modular code with clear ownership and encapsulation. Aim for deep modules with clear interface, avoiding multiple shallow modules.
 - Avoid unnecessary abstractions and complexity.
 
-On top of those, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) plus the ladder, that applies even when a repo documents nothing. Two rules bind it:
+On top of those, the Standards axis always carries the **smell baseline** below: a fixed set of code smells (mostly Fowler, _Refactoring_, ch.3) plus the ladder, that applies even when a repo documents nothing. Two rules bind it:
 
 - **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
 - **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
@@ -53,6 +53,8 @@ Each smell reads _what it is_ → _how to fix_; match it against the diff:
 - **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
+- **Symptom Patch**: a fix placed where the bug showed up, not where it starts (a guard, special case, retry, or swallowed error downstream; one caller patched while its siblings stay broken). → fix it in the module that owns the cause.
+- **Seam Tests**: tests pinned to internal seams or mocks of the module's own parts; they break on refactor and catch little. → test through the module's interface; keep a unit test only where it adds real value.
 
 **The ladder.** New code should stop at the first rung that holds; flag code that skipped a higher rung:
 

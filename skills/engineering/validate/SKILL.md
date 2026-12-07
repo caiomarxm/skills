@@ -35,9 +35,9 @@ The rungs, highest first:
 
 Below rung 3 is not evidence.
 
-**CRITICAL**: You MUST validate as close to the production environment as
-possible. This means a sandbox run if you can, or at least a local docker
-setup similar to production.
+**CRITICAL**: You MUST validate in a live environment as close to
+production as possible: a sandbox deploy if you can, or at least a local
+Docker setup like production. That never means touching production itself.
 
 ### 1. Run and observe
 
@@ -53,19 +53,20 @@ without evidence.
 ### 2. Report
 
 **Verdict:** **works**, **does not work**, or **unproven**. **works** only
-when every check passed with evidence.
+when every check passed with evidence. An MR normally does not open on
+**unproven**.
 
 Per check:
 
 - The outcome.
 - How you checked it: the rung and the command, and any change from the plan.
 - The evidence: short, quoted output.
-- Pass or fail.
+- Verdict: works, does not work, or unproven.
 
 Then:
 
 - **Harness:** the exact steps to re-run your checks.
-- **Gaps:** checks you could not prove, and why.
+- **Unproven:** checks you could not prove, and why.
 
 ## Boundaries
 
@@ -74,6 +75,6 @@ Then:
   noted in the report, not edited into the plan.
 - Put scratch files (scripts, fixtures, compose overrides) in a temp
   directory outside the repo. Leave the repo's diff as you found it.
-- Mocked or seeded data only. Never touch production, shared environments,
-  real credentials, or customer data.
+- Mocked or seeded data only. Never touch production, real credentials, or
+  customer data. Never mutate staging or production pods.
 - Stop every container and process you started.
