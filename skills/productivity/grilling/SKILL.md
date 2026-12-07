@@ -14,6 +14,8 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 
 **One question per round.** Ask only the single most blocking frontier question. Number it, give your recommended answer, then wait. Do not batch Q1/Q2/Q3. A question whose answer depends on another still-open question belongs to a later round.
 
+Back recommendations with concrete numbers from data, never invented ones.
+
 Each question should be formatted like so:
 
 ```
