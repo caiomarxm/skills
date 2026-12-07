@@ -10,7 +10,9 @@ metadata:
 
 Review a diff with one subagent per review skill in this folder. They run in parallel so they don't pollute each other's context, then this skill aggregates their findings. When the caller asks for fixes, step 5 applies them.
 
-When you run as a subagent, "ask the user" below means stop and ask the parent.
+When you run as a subagent, "ask the user" below means stop and return the question to the parent.
+
+An ambiguous or impossible spec point is a blocker, returned as a question, never a silent fallback.
 
 ## Process
 
@@ -36,7 +38,7 @@ Look for the originating spec, in this order:
 
 ### 3. Spawn one subagent per review
 
-Each subdirectory of `~/checkr/projects/skills/skills/engineering/code-review/` that contains a `SKILL.md` is one review. Spawn one subagent per skill, together, in the foreground. Use `subagent_type: generalPurpose` and name the model explicitly: the one the caller names, else Composer 2.5.
+Each subdirectory of `~/checkr/projects/skills/skills/engineering/code-review/` that contains a `SKILL.md` is one review. Spawn one subagent per skill, in parallel, and wait for all of them. Run each on the tier the caller names, else the standard tier (tier table in AGENTS.md).
 
 Same prompt for each, with that skill's name:
 
@@ -54,7 +56,7 @@ Extra checks add to a review, never replace it. Always run every review skill, e
 
 ### 4. Aggregate
 
-Present each report under its own heading, named for the skill (`## Standards`, `## Spec`, …), verbatim or lightly cleaned. Do **not** merge or rerank findings across reviews (see _Why separate reviews_).
+Present each report under its own heading, named for the skill (`## Spec`, `## Standards`, `## Bugs`, …), verbatim or lightly cleaned. Do **not** merge or rerank findings across reviews (see _Why separate reviews_).
 
 End with a one-line summary: total findings per review, and the worst issue _within each review_ (if any). Don't pick a single winner across reviews: that's the reranking the separation exists to prevent.
 
@@ -62,16 +64,19 @@ Stop here unless the caller asked for fixes.
 
 ### 5. Fix (only when asked)
 
+Before each fix, write one line naming the root cause and the module that owns it. Owner is a module outside the diff → ask the user before fixing it; otherwise go on.
+
 Apply the findings, Spec first, then the other reviews. Spec fixes change behaviour; the others then shape the result. Where a Spec fix touched the lines another finding quotes, re-check that finding against the new code.
 
 - **Spec (a) missing or partial** → implement it.
 - **Spec (b) scope creep** → remove it, unless the spec needs it to work; then keep it and say why.
 - **Spec (c) wrong** → fix it at the root cause.
+- **Bugs** → fix it at the root cause. One you cannot confirm from the code → leave it and say why in one line.
 - **Standards, hard** → fix it.
 - **Standards, judgement call** → fix it when you agree; otherwise leave it and say why in one line.
 - **Any other review** → a hard finding, fix it. A judgement call, fix it when you agree; otherwise leave it and say why in one line.
 
-Change only what a finding names. Keep every `ponytail:` comment and the simplification it marks. Keep every test in the diff. New non-trivial logic gets one small runnable check.
+Change only what a finding names. Keep every `ponytail:` comment and the simplification it marks. Keep every test in the diff. New behaviour gets a module test when one adds value; a unit test only when it adds real value.
 
 Then run the repo's tests, typecheck, and lint on the touched paths. A fix that breaks a check and you can't repair → revert it and mark it left.
 
@@ -83,5 +88,6 @@ A change can pass one review and fail another:
 
 - Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+- Clean code that does what the issue asked but crashes on an empty list → **Spec and Standards pass, Bugs fail.**
 
 Reporting them separately stops one review from masking another.
