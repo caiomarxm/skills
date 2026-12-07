@@ -1,40 +1,25 @@
 #!/usr/bin/env python3
-"""Only allow selected models for Task subagents.
-
-Allowed today: composer-2.5, composer-2.5-fast, grok-4.7 at any thinking
-level, and gemini-4-neon at any thinking level.
-"""
+"""Only allow the three tier models (home AGENTS.md) for Task subagents."""
 
 from __future__ import annotations
 
 import json
 import sys
 
-ALLOWED = frozenset({"composer-2.5", "composer-2.5-fast"})
+ALLOWED = frozenset({"composer-2.5", "grok-4.7-high", "gemini-4-neon-high"})
 DENY_MESSAGE = (
-    "Subagent blocked: only composer-2.5, composer-2.5-fast, grok-4.7 "
-    "(any thinking level), and gemini-4-neon (any thinking level) are "
-    "allowed. Every subagent call must name one of these models explicitly."
+    "Subagent blocked: name a tier model explicitly: composer-2.5, "
+    "grok-4.7 high, or gemini-4-neon high."
 )
 
 
 def normalize_model(model: str | None) -> str:
-    normalized = (model or "").strip().lower()
+    normalized = "-".join((model or "").strip().lower().split())
     return normalized.removeprefix("cursor-")
 
 
 def allowed_subagent_model(model: str | None) -> bool:
-    normalized = normalize_model(model)
-    if not normalized:
-        return False
-    if normalized in ALLOWED:
-        return True
-    return (
-        normalized == "grok-4.7"
-        or normalized.startswith("grok-4.7-")
-        or normalized == "gemini-4-neon"
-        or normalized.startswith("gemini-4-neon-")
-    )
+    return normalize_model(model) in ALLOWED
 
 
 def model_from_payload(payload: dict) -> str | None:
