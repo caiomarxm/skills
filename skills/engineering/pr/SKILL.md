@@ -21,7 +21,9 @@ Use this template for writing the PR body:
 
 ## Why
 
-Why: chosen because <X>; rejected <Y> because <Z>; costs <W>.
+<Business or engineering problem this PR solves.>
+
+- **<Decision>.** <Why we chose it, what we rejected, and the trade-off.>
 
 ## Evidence
 
@@ -166,7 +168,13 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 ### Why
 
-One line per real choice, in the template's form. Name the option you rejected and what the chosen one costs. Skip choices with no real alternative.
+Open with the business or engineering reason this PR exists: the problem it solves, the risk it removes, or the goal it unlocks.
+
+Then list each real design or business decision as a bullet point:
+
+- Lead with the decision in bold, then explain why we chose it and the trade-off (including any rejected alternative worth naming).
+- Stay at the design and business level; leave method names, field names, and implementation details for the Summary.
+- Omit bullets when there are no real alternatives to weigh.
 
 ### Evidence
 
